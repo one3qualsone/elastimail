@@ -1,0 +1,17 @@
+{
+  "job_id": "email-unusual-send-time",
+  "description": "Detects emails sent at unusual times for a user",
+  "analysis_config": {
+    "bucket_span": "15m",
+    "detectors": [
+      {
+        "function": "time_of_day",
+        "by_field_name": "user.email"
+      }
+    ],
+    "influencers": ["user.email", "email.from.domain"]
+  },
+  "data_description": {
+    "time_field": "@timestamp"
+  }
+}

@@ -1,0 +1,18 @@
+# Detection Rule: Display Name Impersonation
+# Detects potential display name spoofing attacks
+
+[rule]
+name = "Potential Display Name Impersonation"
+description = "Sender display name contains domain different from actual sender domain"
+type = "query"
+query = '''
+email_security.impersonation.display_name_mismatch: true AND
+risk.level: ("high" OR "critical")
+'''
+risk_score = 85
+severity = "high"
+tags = ["Email Security", "Impersonation", "Spoofing"]
+
+[rule.actions]
+notify = true
+alert = true

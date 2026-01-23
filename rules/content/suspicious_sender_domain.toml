@@ -1,0 +1,48 @@
+[metadata]
+creation_date = "2025/01/17"
+maturity = "production"
+updated_date = "2025/01/17"
+
+[rule]
+author = ["Marcus Jeffes"]
+description = "Detects emails from suspicious sender domains that are commonly associated with phishing and malicious activity. This includes domains with suspicious TLDs, typosquatting patterns, and newly registered domains."
+name = "Suspicious Sender Domain Detected"
+risk_score = 55
+severity = "medium"
+type = "query"
+enabled = true
+false_positives = ["Legitimate emails from new domains or international senders may trigger this rule. Tune based on your organisation's communication patterns."]
+tags = ["email", "phishing", "domain", "sender", "typosquatting"]
+
+# Query to detect suspicious sender domains
+# Works with Outlook connector field structure: sender field
+# Note: Regex patterns may need adjustment based on your Elastic version
+# For Elastic 8.x, use wildcard patterns instead of regex for better performance
+query = '''
+type:"Inbox Mails" AND (
+  sender.keyword:(*.tk OR *.ml OR *.ga OR *.cf OR *.gq OR *.xyz OR *.top OR *.click OR *.download OR *.stream OR *.online OR *.review) OR
+  sender.keyword:(*microsoft*.tk OR *microsoft*.ml OR *google*.tk OR *google*.ml OR *apple*.tk OR *amazon*.tk OR *paypal*.tk OR *bank*.tk OR *secure*.tk OR *verify*.tk OR *update*.tk OR *confirm*.tk OR *login*.tk OR *signin*.tk OR *account*.tk OR *support*.tk) OR
+  sender.keyword:(*microsoft[0-9]*.com OR *google[0-9]*.com OR *apple[0-9]*.com OR *amazon[0-9]*.com OR *paypal[0-9]*.com OR *bank[0-9]*.com OR *secure[0-9]*.com OR *verify[0-9]*.com)
+)
+'''
+
+# Index patterns to search
+index = ["content-elastic-managed-outlook-connector", "content-elastic-managed-gmail-connector"]
+
+# MITRE ATT&CK mapping
+[[rule.threat]]
+framework = "MITRE ATT&CK"
+[[rule.threat.technique]]
+id = "T1566"
+name = "Phishing"
+reference = "https://attack.mitre.org/techniques/T1566/"
+
+[[rule.threat.technique]]
+id = "T1566.001"
+name = "Phishing: Spearphishing Attachment"
+reference = "https://attack.mitre.org/techniques/T1566/001/"
+
+# Reference links
+[[rule.reference]]
+url = "https://www.icann.org/resources/pages/tlds-2012-02-25-en"
+name = "ICANN TLD List"

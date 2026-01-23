@@ -1,0 +1,123 @@
+{
+  "description": "Email security enrichment pipeline - parses headers, extracts security data, enriches with geo/IP, calculates risk scores",
+  "processors": [
+    {
+      "script": {
+        "description": "Extract authentication results from headers",
+        "lang": "painless",
+        "source": "\n          // Parse Authentication-Results header\n          def authResults = ctx.email_headers?.get('authentication-results');\n          if (authResults != null) {\n            if (ctx.email_security == null) ctx.email_security = [:];\n            if (ctx.email_security.authentication == null) ctx.email_security.authentication = [:];\n            \n            def authStr = authResults instanceof List ? authResults[0] : authResults.toString();\n            \n            // SPF\n            def spfPattern = /spf=(\\w+)/;\n            def spfMatcher = spfPattern.matcher(authStr);\n            if (spfMatcher.find()) {\n              ctx.email_security.authentication.spf = [:];\n              ctx.email_security.authentication.spf.result = spfMatcher.group(1);\n              \n              // Extract SPF domain if available\n              def spfDomainPattern = /smtp\\.mailfrom=([^\\s;]+)/;\n              def spfDomainMatcher = spfDomainPattern.matcher(authStr);\n              if (spfDomainMatcher.find()) {\n                ctx.email_security.authentication.spf.domain = spfDomainMatcher.group(1);\n              }\n            }\n            \n            // DKIM\n            def dkimPattern = /dkim=(\\w+)/;\n            def dkimMatcher = dkimPattern.matcher(authStr);\n            if (dkimMatcher.find()) {\n              ctx.email_security.authentication.dkim = [:];\n              ctx.email_security.authentication.dkim.result = dkimMatcher.find() ? dkimMatcher.group(1) : null;\n              \n              // Extract DKIM domain\n              def dkimDomainPattern = /header\\.d=([^\\s;]+)/;\n              def dkimDomainMatcher = dkimDomainPattern.matcher(authStr);\n              if (dkimDomainMatcher.find()) {\n                ctx.email_security.authentication.dkim.domain = dkimDomainMatcher.group(1);\n              }\n            }\n            \n            // DMARC\n            def dmarcPattern = /dmarc=(\\w+)/;\n            def dmarcMatcher = dmarcPattern.matcher(authStr);\n            if (dmarcMatcher.find()) {\n              ctx.email_security.authentication.dmarc = [:];\n              ctx.email_security.authentication.dmarc.result = dmarcMatcher.group(1);\n              \n              // Extract DMARC policy\n              def dmarcPolicyPattern = /action=(\\w+)/;\n              def dmarcPolicyMatcher = dmarcPolicyPattern.matcher(authStr);\n              if (dmarcPolicyMatcher.find()) {\n                ctx.email_security.authentication.dmarc.disposition = dmarcPolicyMatcher.group(1);\n              }\n            }\n          }\n        "
+      }
+    },
+    {
+      "grok": {
+        "field": "email_headers.from",
+        "patterns": [
+          "\"?(?<email.from.display_name>[^\"<]+)\"?\\s*<(?<email.from.address>[^>]+)>",
+          "(?<email.from.address>[^<>]+)"
+        ],
+        "ignore_failure": true
+      }
+    },
+    {
+      "dissect": {
+        "field": "email.from.address",
+        "pattern": "%{?user}@%{email.from.domain}",
+        "ignore_failure": true
+      }
+    },
+    {
+      "script": {
+        "description": "Extract first external IP from Received chain",
+        "lang": "painless",
+        "source": "\n          def received = ctx.email_headers?.received;\n          if (received != null) {\n            def receivedList = received instanceof List ? received : [received];\n            for (def header : receivedList) {\n              def headerStr = header.toString();\n              // Match IP addresses in parentheses\n              def ipPattern = /\\\\((\\\\d{1,3}\\\\.\\\\d{1,3}\\\\.\\\\d{1,3}\\\\.\\\\d{1,3})\\\\)/;\n              def ipMatcher = ipPattern.matcher(headerStr);\n              if (ipMatcher.find()) {\n                def ip = ipMatcher.group(1);\n                // Skip private IPs\n                if (!ip.startsWith('10.') && !ip.startsWith('192.168.') && !ip.startsWith('172.16.') && !ip.startsWith('172.17.') && !ip.startsWith('172.18.') && !ip.startsWith('172.19.') && !ip.startsWith('172.20.') && !ip.startsWith('172.21.') && !ip.startsWith('172.22.') && !ip.startsWith('172.23.') && !ip.startsWith('172.24.') && !ip.startsWith('172.25.') && !ip.startsWith('172.26.') && !ip.startsWith('172.27.') && !ip.startsWith('172.28.') && !ip.startsWith('172.29.') && !ip.startsWith('172.30.') && !ip.startsWith('172.31.')) {\n                  if (ctx.source == null) ctx.source = [:];\n                  ctx.source.ip = ip;\n                  break;\n                }\n              }\n            }\n          }\n        "
+      }
+    },
+    {
+      "geoip": {
+        "field": "source.ip",
+        "target_field": "source.geo",
+        "ignore_missing": true
+      }
+    },
+    {
+      "script": {
+        "description": "Extract SCL, BCL, PCL scores from Microsoft headers",
+        "lang": "painless",
+        "source": "\n          def sclHeader = ctx.email_headers?.get('x-ms-exchange-organization-scl');\n          if (sclHeader != null) {\n            if (ctx.email_security == null) ctx.email_security = [:];\n            if (ctx.email_security.spam == null) ctx.email_security.spam = [:];\n            try {\n              ctx.email_security.spam.scl = Integer.parseInt(sclHeader.toString());\n            } catch (Exception e) {\n              // Ignore parse errors\n            }\n          }\n          \n          def antispamHeader = ctx.email_headers?.get('x-microsoft-antispam');\n          if (antispamHeader != null) {\n            def antispamStr = antispamHeader instanceof List ? antispamHeader[0] : antispamHeader.toString();\n            def bclPattern = /BCL:(\\\\d+)/;\n            def bclMatcher = bclPattern.matcher(antispamStr);\n            if (bclMatcher.find()) {\n              try {\n                ctx.email_security.spam.bcl = Integer.parseInt(bclMatcher.group(1));\n              } catch (Exception e) {\n                // Ignore parse errors\n              }\n            }\n          }\n        "
+      }
+    },
+    {
+      "script": {
+        "description": "Extract URLs from HTML/text body",
+        "lang": "painless",
+        "source": "          def message = ctx.message;\n          def bodyText = ctx.email?.body?.text;\n          def bodyHtml = ctx.email?.body?.html;\n          \n          def textToSearch = bodyText != null ? bodyText : (bodyHtml != null ? bodyHtml : message);\n          \n          if (textToSearch != null) {\n            def urlPattern = /(https?:\\\\/\\\\/[^\\\\s<>\\\"']+)/;\n            def matcher = urlPattern.matcher(textToSearch.toString());\n            def urls = [];\n            while (matcher.find()) {\n              urls.add(matcher.group(1));\n            }\n            if (urls.size() > 0) {\n              if (ctx.email == null) ctx.email = [:];\n              if (ctx.email.body == null) ctx.email.body = [:];\n              ctx.email.body.extracted_urls = urls;\n              ctx.email.body.url_count = urls.size();\n            }\n          }\n"
+      }
+    },
+    {
+      "script": {
+        "description": "Check for display name/domain mismatches and impersonation",
+        "lang": "painless",
+        "source": "\n          if (ctx.email_security == null) ctx.email_security = [:];\n          ctx.email_security.impersonation = [:];\n          \n          // Check if display name contains different domain\n          def displayName = ctx.email?.from?.display_name;\n          def fromDomain = ctx.email?.from?.domain;\n          def fromAddress = ctx.email?.from?.address;\n          \n          if (fromDomain == null && fromAddress != null) {\n            def parts = fromAddress.toString().split('@');\n            if (parts.length == 2) {\n              fromDomain = parts[1];\n            }\n          }\n          \n          if (fromDomain != null) {\n            def domainLower = fromDomain.toLowerCase();\n            // Common freemail domains\n            def freemailDomains = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'yahoo.co.uk', 'icloud.com', 'protonmail.com'];\n            ctx.email_security.impersonation.freemail_sender = freemailDomains.contains(domainLower);\n            \n            // Check if display name mentions a different domain\n            if (displayName != null) {\n              def displayLower = displayName.toString().toLowerCase();\n              for (def freeDomain : freemailDomains) {\n                if (displayLower.contains(freeDomain) && !domainLower.equals(freeDomain)) {\n                  ctx.email_security.impersonation.display_name_mismatch = true;\n                  break;\n                }\n              }\n            }\n          }\n        "
+      }
+    },
+    {
+      "script": {
+        "description": "Calculate composite risk score",
+        "lang": "painless",
+        "source": "\n          ctx.risk = [:];\n          ctx.risk.factors = [:];\n          double totalScore = 0.0;\n          \n          // Auth failure risk (0-25 points)\n          double authRisk = 0.0;\n          if (ctx.email_security?.authentication?.spf?.result == 'fail') authRisk += 10.0;\n          if (ctx.email_security?.authentication?.dkim?.result == 'fail') authRisk += 10.0;\n          if (ctx.email_security?.authentication?.dmarc?.result == 'fail') authRisk += 5.0;\n          ctx.risk.factors.auth_failure = authRisk;\n          totalScore += authRisk;\n          \n          // Spam indicators (0-25 points)\n          double spamRisk = 0.0;\n          if (ctx.email_security?.spam?.scl != null) {\n            spamRisk = ctx.email_security.spam.scl * 2.5;  // SCL is 0-9\n          }\n          ctx.risk.factors.spam_indicators = spamRisk;\n          totalScore += spamRisk;\n          \n          // Impersonation risk (0-30 points)\n          double impersonationRisk = 0.0;\n          if (ctx.email_security?.impersonation?.display_name_mismatch == true) impersonationRisk += 15.0;\n          if (ctx.email_security?.impersonation?.freemail_sender == true) impersonationRisk += 5.0;\n          ctx.risk.factors.sender_reputation = impersonationRisk;\n          totalScore += impersonationRisk;\n          \n          // URL risk (0-20 points)\n          double contentRisk = 0.0;\n          if (ctx.email?.body?.url_count != null && ctx.email.body.url_count > 5) {\n            contentRisk = Math.min(20.0, ctx.email.body.url_count * 2.0);\n          }\n          ctx.risk.factors.content_risk = contentRisk;\n          totalScore += contentRisk;\n          \n          ctx.risk.total_score = totalScore;\n          \n          // Set risk level\n          if (totalScore >= 70.0) ctx.risk.level = 'critical';\n          else if (totalScore >= 50.0) ctx.risk.level = 'high';\n          else if (totalScore >= 30.0) ctx.risk.level = 'medium';\n          else if (totalScore >= 10.0) ctx.risk.level = 'low';\n          else ctx.risk.level = 'info';\n        "
+      }
+    },
+    {
+      "append": {
+        "field": "related.user",
+        "value": [
+          "{{email.from.address}}",
+          "{{user.email}}"
+        ],
+        "allow_duplicates": false,
+        "ignore_failure": true
+      }
+    },
+    {
+      "append": {
+        "field": "related.ip",
+        "value": "{{source.ip}}",
+        "ignore_failure": true
+      }
+    },
+    {
+      "set": {
+        "field": "event.kind",
+        "value": "event"
+      }
+    },
+    {
+      "set": {
+        "field": "event.category",
+        "value": [
+          "email"
+        ]
+      }
+    },
+    {
+      "set": {
+        "field": "event.ingested",
+        "value": "{{_ingest.timestamp}}"
+      }
+    },
+    {
+      "set": {
+        "field": "network.protocol",
+        "value": "smtp",
+        "ignore_failure": true
+      }
+    },
+    {
+      "set": {
+        "field": "network.transport",
+        "value": "tcp",
+        "ignore_failure": true
+      }
+    }
+  ]
+}

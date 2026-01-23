@@ -1,0 +1,17 @@
+{
+  "job_id": "email-rare-sender",
+  "description": "Detects rare/new senders for a user",
+  "analysis_config": {
+    "bucket_span": "6h",
+    "detectors": [
+      {
+        "function": "rare",
+        "by_field_name": "email.from.address",
+        "over_field_name": "user.email"
+      }
+    ]
+  },
+  "data_description": {
+    "time_field": "@timestamp"
+  }
+}

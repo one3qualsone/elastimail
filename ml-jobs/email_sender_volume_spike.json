@@ -1,0 +1,17 @@
+{
+  "job_id": "email-sender-volume-spike",
+  "description": "Detects volume spikes from specific senders",
+  "analysis_config": {
+    "bucket_span": "1h",
+    "detectors": [
+      {
+        "function": "high_count",
+        "by_field_name": "email.from.address"
+      }
+    ],
+    "influencers": ["email.from.domain", "source.ip"]
+  },
+  "data_description": {
+    "time_field": "@timestamp"
+  }
+}

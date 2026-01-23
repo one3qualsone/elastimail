@@ -1,0 +1,44 @@
+# Environment and secrets
+.env
+*.env
+!.env.example
+
+# Elastic credentials (never commit these)
+elastic-credentials.json
+*.key
+*.pem
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Logs
+logs/
+*.log
+
+# OS specific
+.DS_Store
+Thumbs.db
+.directory
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Backup files
+*.bak
+backup/
+
+# Detection rules repo (if cloned locally)
+detection-rules/
+
+# Python (if we add Python tooling later)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/

@@ -1,0 +1,42 @@
+[metadata]
+creation_date = "2025/01/17"
+maturity = "production"
+updated_date = "2025/01/17"
+
+[rule]
+author = ["Marcus Jeffes"]
+description = "Detects when a sender sends an unusually high volume of emails in a short time period, which may indicate a compromised account or automated attack. This is a query-based rule that can be enhanced with ML in Phase 2."
+name = "Unusual Email Sending Volume by Sender"
+risk_score = 50
+severity = "medium"
+type = "query"
+enabled = true
+false_positives = ["Legitimate bulk emails (newsletters, notifications) may trigger this rule. Tune thresholds based on your organisation's email patterns."]
+tags = ["email", "anomaly", "volume", "sender", "compromised-account"]
+
+# Query to detect unusual sending volume
+# This is a placeholder - Phase 2 will use ML for more sophisticated detection
+# For now, this rule serves as a template for ML-based volume anomaly detection
+# The actual detection will be done via ML job that aggregates sender volume over time
+query = '''
+type:"Inbox Mails" AND sender.keyword:*
+'''
+
+# Index patterns to search
+index = ["content-elastic-managed-outlook-connector", "content-elastic-managed-gmail-connector"]
+
+# Note: This rule will be enhanced with ML in Phase 2
+# For now, it serves as a placeholder for ML-based volume anomaly detection
+
+# MITRE ATT&CK mapping
+[[rule.threat]]
+framework = "MITRE ATT&CK"
+[[rule.threat.technique]]
+id = "T1566"
+name = "Phishing"
+reference = "https://attack.mitre.org/techniques/T1566/"
+
+[[rule.threat.technique]]
+id = "T1078"
+name = "Valid Accounts"
+reference = "https://attack.mitre.org/techniques/T1078/"

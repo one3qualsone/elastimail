@@ -1,0 +1,48 @@
+[metadata]
+creation_date = "2025/01/17"
+maturity = "production"
+updated_date = "2025/01/17"
+
+[rule]
+author = ["Marcus Jeffes"]
+description = "Detects emails that fail SPF (Sender Policy Framework) authentication checks, indicating potential email spoofing or unauthorised sender activity. SPF failures are a strong indicator of phishing attempts and email-based attacks."
+name = "SPF Authentication Failure Detected"
+risk_score = 47
+severity = "medium"
+type = "query"
+enabled = true
+false_positives = ["Legitimate emails from misconfigured domains may trigger this rule. Review and tune based on your organisation's email infrastructure."]
+tags = ["email", "authentication", "spf", "phishing", "spoofing"]
+
+# Query to detect SPF failures
+# NOTE: This rule requires authentication data (SPF/DKIM/DMARC) which may not be
+# available in the standard Outlook connector. See AUTHENTICATION_DATA.md for
+# instructions on how to obtain this data via Office 365 Defender or email headers.
+#
+# This looks for emails where authentication_results contains spf=fail
+# Adjust the field path based on your data source (may be in email headers or O365 Defender fields)
+query = '''
+type:"Inbox Mails" AND (email.authentication_results:*spf=fail* OR authentication.spf.result:"fail" OR o365.defender.authentication.spf:"fail")
+'''
+
+# Index patterns to search
+# Update to match your actual index pattern
+index = ["content-elastic-managed-outlook-connector", "content-elastic-managed-gmail-connector"]
+
+# MITRE ATT&CK mapping
+[[rule.threat]]
+framework = "MITRE ATT&CK"
+[[rule.threat.technique]]
+id = "T1566"
+name = "Phishing"
+reference = "https://attack.mitre.org/techniques/T1566/"
+
+[[rule.threat.technique]]
+id = "T1566.002"
+name = "Spearphishing Link"
+reference = "https://attack.mitre.org/techniques/T1566/002/"
+
+# Reference links for more information
+[[rule.reference]]
+url = "https://datatracker.ietf.org/doc/html/rfc7208"
+name = "RFC 7208 - SPF"

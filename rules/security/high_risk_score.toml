@@ -1,0 +1,18 @@
+# Detection Rule: High Risk Score Email
+# Detects emails with high composite risk scores
+
+[rule]
+name = "High Risk Email Detected"
+description = "Email has high composite risk score based on multiple factors"
+type = "query"
+query = '''
+risk.level: ("high" OR "critical") AND
+risk.total_score: >= 50
+'''
+risk_score = 80
+severity = "high"
+tags = ["Email Security", "Risk Scoring", "Multi-Factor"]
+
+[rule.actions]
+notify = true
+alert = true

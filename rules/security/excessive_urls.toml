@@ -1,0 +1,15 @@
+# Detection Rule: Excessive URLs in Email
+# Detects emails with abnormally high number of URLs (potential phishing)
+
+[rule]
+name = "Email with Excessive URLs"
+description = "Email contains abnormally high number of URLs - potential phishing attempt"
+type = "threshold"
+query = "email.body.url_count:*"
+threshold = 10
+risk_score = 60
+severity = "medium"
+tags = ["Email Security", "Phishing", "Content Analysis"]
+
+[rule.actions]
+notify = true

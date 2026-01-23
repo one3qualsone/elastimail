@@ -1,0 +1,61 @@
+# Git
+.git
+.gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+env/
+
+# Environment
+.env
+*.env
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+.directory
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.bak
+backup/
+
+# Documentation (not needed in container)
+*.md
+!connector/README.md
+
+# Rules and other project files (not needed for connector)
+rules/
+ml-jobs/
+# scripts/ - NEEDED for entrypoint script
+AUTHENTICATION_DATA.md
+DATA_STRUCTURE.md
+DEPLOYMENT.md
+VECTORIZATION_APPROACH.md
+
+# Old config files
+connector/config.yml
+connector/config.yml.example

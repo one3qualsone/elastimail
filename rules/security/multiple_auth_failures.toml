@@ -1,0 +1,19 @@
+# Detection Rule: Multiple Authentication Failures
+# Detects emails that fail SPF, DKIM, and DMARC checks
+
+[rule]
+name = "Email with Multiple Authentication Failures"
+description = "Detects emails that fail SPF, DKIM, and DMARC checks - high risk of spoofing"
+type = "query"
+query = '''
+email_security.authentication.spf.result: "fail" AND 
+email_security.authentication.dkim.result: "fail" AND
+email_security.authentication.dmarc.result: "fail"
+'''
+risk_score = 75
+severity = "high"
+tags = ["Email Security", "Authentication", "Spoofing"]
+
+[rule.actions]
+notify = true
+alert = true

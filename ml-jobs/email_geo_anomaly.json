@@ -1,0 +1,17 @@
+{
+  "job_id": "email-unusual-sender-location",
+  "description": "Detects emails from unusual geographic locations",
+  "analysis_config": {
+    "bucket_span": "1h",
+    "detectors": [
+      {
+        "function": "rare",
+        "by_field_name": "source.geo.country_iso_code",
+        "over_field_name": "user.email"
+      }
+    ]
+  },
+  "data_description": {
+    "time_field": "@timestamp"
+  }
+}

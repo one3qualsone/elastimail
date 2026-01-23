@@ -1,0 +1,40 @@
+[metadata]
+creation_date = "2025/01/17"
+maturity = "production"
+updated_date = "2025/01/17"
+
+[rule]
+author = ["Marcus Jeffes"]
+description = "Detects emails containing common phishing keywords and urgency indicators in subject or message body. These patterns are frequently used in credential theft and social engineering attacks."
+name = "Phishing Keywords Detected in Email Content"
+risk_score = 60
+severity = "medium"
+type = "query"
+enabled = true
+false_positives = ["Legitimate emails from IT departments, HR, or financial services may contain these keywords. Tune based on your organisation's communication patterns."]
+tags = ["email", "phishing", "content", "keywords", "social-engineering"]
+
+# Query to detect phishing keywords
+# Searches both title (subject) and message (body) fields
+query = '''
+type:"Inbox Mails" AND (
+  title.keyword:(*urgent* OR *action*required* OR *verify*account* OR *suspended* OR *locked* OR *expired* OR *confirm*identity* OR *security*alert* OR *unauthorized*access* OR *click*here* OR *update*now* OR *verify*email* OR *account*closure* OR *payment*failed* OR *invoice*overdue* OR *password*reset* OR *security*breach*) OR
+  message.keyword:(*urgent* OR *action*required* OR *verify*account* OR *suspended* OR *locked* OR *expired* OR *confirm*identity* OR *security*alert* OR *unauthorized*access* OR *click*here* OR *update*now* OR *verify*email* OR *account*closure* OR *payment*failed* OR *invoice*overdue* OR *password*reset* OR *security*breach*)
+)
+'''
+
+# Index patterns to search
+index = ["content-elastic-managed-outlook-connector", "content-elastic-managed-gmail-connector"]
+
+# MITRE ATT&CK mapping
+[[rule.threat]]
+framework = "MITRE ATT&CK"
+[[rule.threat.technique]]
+id = "T1566"
+name = "Phishing"
+reference = "https://attack.mitre.org/techniques/T1566/"
+
+[[rule.threat.technique]]
+id = "T1566.002"
+name = "Spearphishing Link"
+reference = "https://attack.mitre.org/techniques/T1566/002/"
